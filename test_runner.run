@@ -1,0 +1,40 @@
+model bike_with_capacity.mod;
+data test_data.dat;
+option solver cplex;
+
+printf "\n--- NODI ATTIVI (DA VISITARE) ---\n";
+for {i in active_nodes} {
+    printf "  Nodo %g: ha %g bici, serve %g bici", i, c[i], s[i];
+    if i = first(nodes) then printf " [DEPOT]";
+    if balance[i] > 0 then printf " -> SURPLUS di %g bici (da raccogliere)\n", balance[i];
+    else if balance[i] < 0 then printf " -> DEFICIT di %g bici (da consegnare)\n", abs(balance[i]);
+    else printf " -> BILANCIATO\n";
+}
+
+printf "\n--- NODI BILANCIATI (SALTATI) ---\n";
+var skipped_nodes;
+let skipped_nodes := card(nodes) - card(active_nodes);
+printf "Nodi saltati: %g\n", skipped_nodes;
+for {i in nodes: i not in active_nodes and i != first(nodes)} {
+    printf "  Nodo %g: bilanciato (%g = %g)\n", i, c[i], s[i];
+}
+
+solve;
+
+if solve_result = "solved" then {
+    
+    printf "\n--- PERCORSO TROVATO ---\n";
+    for {i in active_nodes} {
+        for {j in active_nodes: x[i,j] > 0} {
+            printf "%g -> %g", i, j;
+            if j != first(nodes) then {
+                if balance[j] > 0 then printf " [RACCOLGO %g]", balance[j];
+                else if balance[j] < 0 then printf " [CONSEGNO %g]", abs(balance[j]);
+            }
+            printf "\n";
+        }
+    }
+
+} else {
+    printf "\nERRORE: %s\n", solve_result;
+}
